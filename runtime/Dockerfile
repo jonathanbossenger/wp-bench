@@ -27,6 +27,7 @@ RUN curl -fsSL "https://github.com/WordPress/sqlite-database-integration/release
 
 COPY wp-bench-runtime.php /var/www/html/wp-content/plugins/wp-bench-runtime/wp-bench-runtime.php
 COPY verify-runtime.php /var/www/html/wp-content/plugins/wp-bench-runtime/verify-runtime.php
+COPY disable-update-checks.php /var/www/html/wp-content/plugins/wp-bench-runtime/disable-update-checks.php
 COPY src /var/www/html/wp-content/plugins/wp-bench-runtime/src
 COPY sqlite-snapshot.php /var/www/html/wp-content/plugins/wp-bench-runtime/sqlite-snapshot.php
 COPY record-loaded-files.php /var/www/html/wp-content/plugins/wp-bench-runtime/record-loaded-files.php
