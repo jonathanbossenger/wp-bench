@@ -27,27 +27,44 @@ class Rest_Controller {
 			'test_id' => self::STRING_ARG,
 			'model'   => self::STRING_ARG,
 		);
+		$models = array(
+			'type'    => 'array',
+			'default' => array(),
+			'items'   => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'provider' => self::STRING_ARG,
+					'id'       => self::STRING_ARG,
+				),
+				'additionalProperties' => false,
+			),
+		);
 		$run    = '/runs/(?P<id>\d+)';
 
-		$this->route( '/models', 'GET', static fn() => Models::all() );
+		$this->route(
+			'/models',
+			'GET',
+			static fn() => array(
+				'providers' => Models::all(),
+				'selected'  => Models::selected(),
+			)
+		);
+		$this->route(
+			'/models/selected',
+			'POST',
+			static function ( \WP_REST_Request $request ): array {
+				Models::save_selected( $request['models'] );
+				return array( 'selected' => Models::selected() );
+			},
+			array( 'models' => array( 'required' => true ) + $models )
+		);
 		$this->route( '/runs', 'GET', fn() => array_map( array( $this, 'describe' ), Runs::recent() ) );
 		$this->route(
 			'/runs',
 			'POST',
 			array( $this, 'create_run' ),
 			array(
-				'models'     => array(
-					'type'    => 'array',
-					'default' => array(),
-					'items'   => array(
-						'type'                 => 'object',
-						'properties'           => array(
-							'provider' => self::STRING_ARG,
-							'id'       => self::STRING_ARG,
-						),
-						'additionalProperties' => false,
-					),
-				),
+				'models'     => $models,
 				'selection'  => self::STRING_ARG,
 				'self_check' => array(
 					'type'    => 'boolean',

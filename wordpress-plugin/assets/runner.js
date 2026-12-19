@@ -191,9 +191,72 @@ class Run {
 
 /* Screen ----------------------------------------------------------------- */
 
-const state = { providers: null, runs: [], current: null, error: null };
+const TABS = { benchmark: 'Benchmark', models: 'Models' };
+
+const state = {
+	tab: currentTab(),
+	providers: null,
+	/** Chosen models by key. Can hold models that are not offered right now. */
+	selected: new Map(),
+	runs: [],
+	current: null,
+	error: null,
+};
 const sandboxes = el( 'div', { className: 'wp-bench-sandboxes' } );
 const view = el( 'div' );
+
+function currentTab() {
+	const tab = new URLSearchParams( window.location.search ).get( 'tab' );
+	return tab === 'models' ? tab : 'benchmark';
+}
+
+function tabUrl( tab ) {
+	const url = new URL( window.location.href );
+	url.searchParams.set( 'tab', tab );
+	return url.href;
+}
+
+/** A real link to a tab that switches in place, keeping loaded data. */
+function tabLink( tab, label, className = '' ) {
+	return el(
+		'a',
+		{
+			href: tabUrl( tab ),
+			className,
+			onclick: ( event ) => {
+				if ( event.metaKey || event.ctrlKey || event.shiftKey ) {
+					return;
+				}
+				event.preventDefault();
+				window.history.pushState( null, '', tabUrl( tab ) );
+				showTab();
+			},
+		},
+		label
+	);
+}
+
+function showTab() {
+	state.tab = currentTab();
+	state.error = null;
+	render();
+	view.querySelector( '.nav-tab-active' )?.focus();
+}
+
+function tabs() {
+	return el(
+		'nav',
+		{ className: 'nav-tab-wrapper', 'aria-label': 'WP-Bench' },
+		Object.entries( TABS ).map( ( [ tab, label ] ) => {
+			const link = tabLink( tab, label, 'nav-tab' );
+			if ( tab === state.tab ) {
+				link.classList.add( 'nav-tab-active' );
+				link.setAttribute( 'aria-current', 'page' );
+			}
+			return link;
+		} )
+	);
+}
 
 function notice( type, ...content ) {
 	return el( 'div', { className: `notice notice-${ type } inline` }, el( 'p', {}, ...content ) );
@@ -223,8 +286,160 @@ async function refreshRuns() {
 	render();
 }
 
+/* Model selection -------------------------------------------------------- */
+
+const modelKey = ( { provider, id } ) => `${ provider }/${ id }`;
+
+/** Every offered model as one flat list, ordered by name. */
+function offeredModels() {
+	return state.providers
+		.flatMap( ( provider ) =>
+			provider.models.map( ( model ) => ( { provider: provider.id, providerName: provider.name, id: model.id, name: model.name } ) )
+		)
+		.sort( ( a, b ) => a.name.localeCompare( b.name ) || modelKey( a ).localeCompare( modelKey( b ) ) );
+}
+
+let saving = Promise.resolve();
+
+/** Save in order, so that quick changes cannot overwrite a newer selection. */
+function saveSelection() {
+	const models = [ ...state.selected.values() ];
+	saving = saving
+		.then( () => api( '/models/selected', { method: 'POST', body: { models } } ) )
+		.catch( ( error ) => {
+			state.error = `Your model selection could not be saved: ${ error.message }`;
+			render();
+		} );
+}
+
+function providerNotices() {
+	return state.providers
+		.filter( ( provider ) => provider.error )
+		.map( ( provider ) => notice( 'warning', `${ provider.name }: ${ provider.error }` ) );
+}
+
+function noProviderNotice() {
+	return notice( 'info', 'No AI provider is connected. ', el( 'a', { href: connectorsUrl }, 'Add one under Settings → Connectors' ), ', then return here.' );
+}
+
+function modelsTab() {
+	const models = offeredModels();
+	if ( ! models.length ) {
+		return el( 'section', {}, providerNotices(), noProviderNotice() );
+	}
+
+	const search = el( 'input', { type: 'search', id: 'wp-bench-search', placeholder: 'Name or ID', autocomplete: 'off' } );
+	const providers = state.providers.filter( ( provider ) => provider.models.length );
+	const providerFilter = el(
+		'select',
+		{ id: 'wp-bench-provider' },
+		el( 'option', { value: '' }, 'All providers' ),
+		providers.map( ( provider ) => el( 'option', { value: provider.id }, provider.name ) )
+	);
+	const selectedOnly = el( 'input', { type: 'checkbox' } );
+	const clear = el( 'button', { className: 'button', type: 'button' }, 'Clear selection' );
+	const count = el( 'span', { role: 'status' } );
+	const empty = el( 'p', {}, 'No models match.' );
+
+	const rows = models.map( ( model ) => {
+		const key = modelKey( model );
+		const inputId = `wp-bench-model-${ key }`;
+		const checkbox = el( 'input', { type: 'checkbox', id: inputId, checked: state.selected.has( key ) } );
+		checkbox.addEventListener( 'change', () => {
+			if ( checkbox.checked ) {
+				state.selected.set( key, { provider: model.provider, id: model.id } );
+			} else {
+				state.selected.delete( key );
+			}
+			saveSelection();
+			update();
+		} );
+		const row = el(
+			'tr',
+			{},
+			el( 'th', { scope: 'row', className: 'check-column' }, checkbox ),
+			el( 'td', {}, el( 'label', { htmlFor: inputId }, model.name ) ),
+			el( 'td', {}, el( 'code', {}, model.id ) ),
+			el( 'td', {}, model.providerName )
+		);
+		return { row, key, checkbox, provider: model.provider, text: `${ model.name } ${ model.id }`.toLowerCase() };
+	} );
+
+	function update() {
+		const words = search.value.toLowerCase().split( /\s+/ ).filter( Boolean );
+		let shown = 0;
+		for ( const item of rows ) {
+			const visible =
+				words.every( ( word ) => item.text.includes( word ) ) &&
+				( ! providerFilter.value || item.provider === providerFilter.value ) &&
+				( ! selectedOnly.checked || item.checkbox.checked );
+			item.row.hidden = ! visible;
+			item.row.classList.toggle( 'is-selected', item.checkbox.checked );
+			shown += visible ? 1 : 0;
+		}
+		const chosen = rows.filter( ( item ) => item.checkbox.checked ).length;
+		count.textContent = `${ chosen } selected, showing ${ shown } of ${ rows.length } models`;
+		clear.disabled = ! chosen;
+		empty.hidden = shown > 0;
+	}
+	for ( const control of [ search, providerFilter, selectedOnly ] ) {
+		control.addEventListener( 'input', update );
+	}
+	clear.addEventListener( 'click', () => {
+		for ( const item of rows ) {
+			item.checkbox.checked = false;
+		}
+		state.selected.clear();
+		saveSelection();
+		update();
+	} );
+	update();
+
+	return el(
+		'section',
+		{},
+		el( 'p', {}, 'Choose the models to compare. Your selection is saved as you make it.' ),
+		providerNotices(),
+		el(
+			'div',
+			{ className: 'wp-bench-filters' },
+			el( 'label', { htmlFor: 'wp-bench-search' }, 'Search' ),
+			search,
+			providers.length > 1 ? [ el( 'label', { htmlFor: 'wp-bench-provider', className: 'screen-reader-text' }, 'Provider' ), providerFilter ] : null,
+			el( 'label', {}, selectedOnly, 'Selected only' ),
+			count,
+			clear
+		),
+		el(
+			'div',
+			{ className: 'wp-bench-model-list', tabIndex: 0, role: 'region', 'aria-label': 'Models' },
+			el(
+				'table',
+				{ className: 'widefat' },
+				el(
+					'thead',
+					{},
+					el(
+						'tr',
+						{},
+						el( 'td', { className: 'check-column' }, el( 'span', { className: 'screen-reader-text' }, 'Select' ) ),
+						[ 'Model', 'ID', 'Provider' ].map( ( heading ) => el( 'th', { scope: 'col' }, heading ) )
+					)
+				),
+				el( 'tbody', {}, rows.map( ( item ) => item.row ) )
+			),
+			empty
+		),
+		el( 'p', {}, tabLink( 'benchmark', 'Continue to benchmark', 'button button-primary' ) )
+	);
+}
+
+/* Benchmark -------------------------------------------------------------- */
+
 function newRunForm() {
-	const usable = state.providers.filter( ( provider ) => provider.models.length );
+	const offered = offeredModels();
+	const chosen = offered.filter( ( model ) => state.selected.has( modelKey( model ) ) );
+	const missing = state.selected.size - chosen.length;
 	const selection = el(
 		'select',
 		{ id: 'wp-bench-selection' },
@@ -233,53 +448,48 @@ function newRunForm() {
 		)
 	);
 	const cost = el( 'p', { className: 'description', 'aria-live': 'polite' } );
-	const submit = el( 'button', { className: 'button button-primary', type: 'submit' }, 'Run benchmark' );
+	const submit = el( 'button', { className: 'button button-primary', type: 'submit', disabled: ! chosen.length }, 'Run benchmark' );
 	const selfCheck = el( 'button', { className: 'button', type: 'button' }, 'Run self-check' );
+
+	let models;
+	if ( chosen.length ) {
+		models = [
+			el( 'ul', { className: 'wp-bench-chosen' }, chosen.map( ( model ) => el( 'li', {}, model.name, ' ', el( 'code', {}, modelKey( model ) ) ) ) ),
+			el( 'p', {}, tabLink( 'models', 'Change models' ) ),
+		];
+	} else if ( offered.length ) {
+		models = el( 'p', {}, 'No models selected. ', tabLink( 'models', 'Choose models' ) );
+	} else {
+		models = noProviderNotice();
+	}
 
 	const form = el(
 		'form',
 		{},
 		el( 'h2', {}, 'New benchmark' ),
-		state.providers
-			.filter( ( provider ) => provider.error )
-			.map( ( provider ) => notice( 'warning', `${ provider.name }: ${ provider.error }` ) ),
-		usable.length
-			? usable.map( ( provider ) =>
-					el(
-						'fieldset',
-						{ className: 'wp-bench-models' },
-						el( 'legend', {}, provider.name ),
-						provider.models.map( ( model ) =>
-							el(
-								'label',
-								{},
-								el( 'input', { type: 'checkbox', name: 'model', value: JSON.stringify( { provider: provider.id, id: model.id } ) } ),
-								` ${ model.name }`
-							)
-						)
-					)
-			  )
-			: notice( 'info', 'No AI provider is connected. ', el( 'a', { href: connectorsUrl }, 'Add one under Settings → Connectors' ), ', then return here.' ),
+		providerNotices(),
+		el( 'h3', {}, 'Models' ),
+		models,
+		missing && offered.length
+			? notice( 'warning', `${ missing } selected ${ missing === 1 ? 'model is' : 'models are' } not available from your providers right now and will not be run.` )
+			: null,
 		el( 'p', {}, el( 'label', { htmlFor: 'wp-bench-selection' }, 'Number of tests ' ), selection ),
 		cost,
 		el( 'p', { className: 'wp-bench-actions' }, submit, selfCheck ),
 		el( 'p', { className: 'description' }, 'The self-check grades known-good answers to confirm that the sandbox works. It makes no AI calls.' )
 	);
 
-	const chosen = () => [ ...form.querySelectorAll( '[name=model]:checked' ) ].map( ( input ) => JSON.parse( input.value ) );
 	const update = () => {
-		const calls = chosen().length * selections[ selection.value ];
-		submit.disabled = ! calls;
-		cost.textContent = calls
-			? `This makes ${ calls } AI requests, billed to your provider account. Failed requests may be retried.`
-			: 'Choose one or more models to compare.';
+		const calls = chosen.length * selections[ selection.value ];
+		cost.textContent = calls ? `This makes ${ calls.toLocaleString() } AI requests, billed to your provider account. Failed requests may be retried.` : '';
 	};
-	form.addEventListener( 'change', update );
+	selection.addEventListener( 'change', update );
 	update();
 	form.addEventListener( 'submit', ( event ) => {
 		event.preventDefault();
 		submit.disabled = true;
-		attempt( () => createRun( { models: chosen(), selection: selection.value } ) );
+		const body = { models: chosen.map( ( { provider, id } ) => ( { provider, id } ) ), selection: selection.value };
+		attempt( () => createRun( body ) );
 	} );
 	selfCheck.addEventListener( 'click', () => {
 		selfCheck.disabled = true;
@@ -421,15 +631,26 @@ function previousRuns() {
 }
 
 function render() {
+	// A run in progress must not reset the search or scroll position here.
+	if ( state.tab === 'models' && view.querySelector( '.wp-bench-model-list' ) && ! state.error ) {
+		return;
+	}
 	// Leave opened test details alone while a run updates the page.
-	if ( state.current?.active && view.querySelector( 'details[open]' ) ) {
+	if ( state.tab === 'benchmark' && state.current?.active && view.querySelector( 'details[open]' ) ) {
 		view.querySelector( '[role=status]' ).textContent = `${ state.current.status } Keep this tab open.`;
 		return;
 	}
+	let content;
+	if ( state.tab === 'models' ) {
+		content = [ modelsTab() ];
+	} else {
+		content = state.current ? [ currentRun( state.current ) ] : [ newRunForm(), previousRuns() ];
+	}
 	view.replaceChildren(
 		...[
+			tabs(),
 			state.error ? notice( 'error', state.error ) : null,
-			...( state.current ? [ currentRun( state.current ) ] : [ newRunForm(), previousRuns() ] ),
+			...content,
 		].filter( Boolean )
 	);
 }
@@ -437,8 +658,12 @@ function render() {
 app.replaceChildren( view, sandboxes );
 if ( window.isSecureContext ) {
 	try {
-		[ state.providers, state.runs ] = await Promise.all( [ api( '/models' ), api( '/runs' ) ] );
+		const [ models, runs ] = await Promise.all( [ api( '/models' ), api( '/runs' ) ] );
+		state.providers = models.providers;
+		state.selected = new Map( models.selected.map( ( model ) => [ modelKey( model ), model ] ) );
+		state.runs = runs;
 		render();
+		window.addEventListener( 'popstate', showTab );
 	} catch ( error ) {
 		view.replaceChildren( notice( 'error', error.message ) );
 	}

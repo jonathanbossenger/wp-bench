@@ -3,7 +3,7 @@
  * Plugin Name: WP-Bench
  * Plugin URI: https://github.com/WordPress/wp-bench
  * Description: Benchmark how well your connected AI models write WordPress code.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Requires at least: 7.0
  * Requires PHP: 8.1
  * Author: WordPress Community
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 foreach ( array( 'dataset', 'prompt', 'artifact', 'scorer', 'models', 'generator', 'runs', 'rest-controller', 'admin-page' ) as $wpbench_file ) {
 	require_once __DIR__ . "/src/class-{$wpbench_file}.php";

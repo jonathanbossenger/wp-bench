@@ -27,7 +27,9 @@ WP-Bench scores**, which come from the Docker grader.
    later. Any provider plugin for the WordPress AI client works.
 
 3. Add your API key under **Settings → Connectors**.
-4. Open **Tools → WP-Bench**, choose models and a number of tests, and run.
+4. Open **Tools → WP-Bench**. On the **Models** tab, search for and tick the
+   models to compare. Your selection is remembered.
+5. On the **Benchmark** tab, choose a number of tests and run.
 
 Each test is one paid request per model, so start with 10 or 25 tests. Keep the
 tab open and visible during a run. If it is interrupted, open the run again and

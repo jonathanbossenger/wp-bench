@@ -1,15 +1,49 @@
-.wp-bench-models {
-	margin: 1em 0;
+.wp-bench-filters {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.5em 1.5em;
-	max-height: 14em;
-	overflow-y: auto;
+	align-items: center;
+	gap: 0.5em 1em;
+	margin: 1em 0;
 }
 
-.wp-bench-models legend {
-	font-weight: 600;
-	margin-bottom: 0.5em;
+.wp-bench-filters [role="status"] {
+	margin-inline-start: auto;
+}
+
+.wp-bench-model-list {
+	max-height: 60vh;
+	overflow-y: auto;
+	border: 1px solid #c3c4c7;
+	background: #fff;
+}
+
+.wp-bench-model-list table {
+	border: 0;
+}
+
+.wp-bench-model-list thead :is(td, th) {
+	position: sticky;
+	top: 0;
+	z-index: 2; /* Above admin checkboxes, which use 1. */
+	background: #fff;
+	box-shadow: 0 1px 0 #c3c4c7;
+}
+
+.wp-bench-model-list tr.is-selected {
+	background: #f0f6fc;
+}
+
+.wp-bench-model-list tbody label {
+	display: block;
+}
+
+.wp-bench-model-list > p {
+	padding: 0 1em;
+}
+
+.wp-bench-chosen {
+	list-style: disc;
+	padding-inline-start: 1.5em;
 }
 
 .wp-bench-actions {

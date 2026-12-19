@@ -13,6 +13,26 @@ use WordPress\AiClient\AiClient;
 
 class Models {
 
+	private const SELECTED_META = 'wp_bench_selected_models';
+
+	/**
+	 * Models the current user last chose to benchmark. May include models
+	 * that are not offered right now, such as while a provider is offline.
+	 *
+	 * @return list<array{provider: string, id: string}>
+	 */
+	public static function selected(): array {
+		$selected = get_user_meta( get_current_user_id(), self::SELECTED_META, true );
+		return is_array( $selected ) ? $selected : array();
+	}
+
+	/**
+	 * @param list<array{provider: string, id: string}> $models Chosen models.
+	 */
+	public static function save_selected( array $models ): void {
+		update_user_meta( get_current_user_id(), self::SELECTED_META, wp_slash( $models ) );
+	}
+
 	/**
 	 * List providers with their text models. Never includes credentials.
 	 *
