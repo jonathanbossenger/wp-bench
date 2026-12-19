@@ -1,0 +1,44 @@
+.wp-bench-models {
+	margin: 1em 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em 1.5em;
+	max-height: 14em;
+	overflow-y: auto;
+}
+
+.wp-bench-models legend {
+	font-weight: 600;
+	margin-bottom: 0.5em;
+}
+
+.wp-bench-actions {
+	display: flex;
+	gap: 0.5em;
+}
+
+#wp-bench-app progress {
+	width: 100%;
+	margin: 1em 0;
+}
+
+.wp-bench-tests details {
+	margin: 0.25em 0;
+}
+
+.wp-bench-tests pre {
+	max-height: 30em;
+	overflow: auto;
+	padding: 1em;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+}
+
+/* Hidden but still rendered: browsers may suspend display:none frames. */
+.wp-bench-sandboxes {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}

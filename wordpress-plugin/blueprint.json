@@ -1,0 +1,28 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "meta": {
+    "title": "WP-Bench",
+    "description": "Benchmark how well your AI models write WordPress code.",
+    "author": "WordPress"
+  },
+  "landingPage": "/wp-admin/tools.php?page=wp-bench",
+  "login": true,
+  "steps": [
+    {
+      "step": "installPlugin",
+      "pluginData": { "resource": "wordpress.org/plugins", "slug": "ai-provider-for-anthropic" }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": { "resource": "wordpress.org/plugins", "slug": "ai-provider-for-google" }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": { "resource": "wordpress.org/plugins", "slug": "ai-provider-for-openai" }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": { "resource": "bundled", "path": "wp-bench.zip" }
+    }
+  ]
+}

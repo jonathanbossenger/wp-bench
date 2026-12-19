@@ -28,13 +28,19 @@ jobs:
         run: pip install -e ./python[dev]
 
       - name: Lint (ruff)
-        run: ruff check python
+        run: ruff check python wordpress-plugin
 
       - name: Type check (mypy)
-        run: mypy python
+        run: mypy python wordpress-plugin/build.py
 
       - name: Unit tests (pytest)
         run: pytest python -q
+
+      - name: Build the Studio plugin
+        run: python wordpress-plugin/build.py
+
+      - name: Studio plugin JavaScript syntax
+        run: for file in wordpress-plugin/assets/*.js; do node --check --input-type=module < "$file"; done
 
   dataset:
     name: Dataset validation
@@ -69,7 +75,7 @@ jobs:
           php-version: "8.2"
 
       - name: PHP syntax check
-        run: find runtime -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find runtime wordpress-plugin -name '*.php' -print0 | xargs -0 -n1 php -l
 
   docker:
     name: SQLite runtime integration

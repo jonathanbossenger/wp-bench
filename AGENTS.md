@@ -5,6 +5,7 @@ This guide is the fastest path to contributing to WP-Bench. Keep changes minimal
 ## Project Structure
 - `python/`: Typer CLI (`wp-bench`), config loader, LiteLLM adapters, scoring.
 - `runtime/`: WordPress 7.1 plugin and SQLite Docker assets that execute the verifier via `wp eval-file`.
+- `wordpress-plugin/`: wp-admin version of the benchmark for WordPress Studio. Calls models through the WordPress AI client and grades in WordPress Playground with the `runtime/` verifier. Candidate code must never run in the host site.
 - `datasets/`: Canonical suites (`suites/<suite>/execution/*.json`), HF builder (`wp_bench.py`), export helper.
 - `legacy/wp-cli-runner/`: Archived PHP-first runner; avoid changes unless documenting history.
 - `notebooks/` and `staging/`: Scratch space for experiments; avoid committing large artifacts to git.
@@ -20,6 +21,7 @@ This guide is the fastest path to contributing to WP-Bench. Keep changes minimal
 - Start SQLite WordPress runtime (local): `cd runtime && docker compose up -d --build --renew-anon-volumes --wait`.
 - Build Docker grader: `cd runtime && docker build -t wp-bench-grader:dev .`.
 - Verify private runtime isolation: `WP_BENCH_TEST_IMAGE=wp-bench-grader:dev pytest python/tests/test_container_runtime_integration.py -q`.
+- Build the Studio plugin: `python wordpress-plugin/build.py` (writes `wordpress-plugin/data/` and `dist/`). Rerun it after changing `runtime/` or `wp-core-v1`.
 - Run isolated tests concurrently: `wp-bench run --config wp-bench.example.yaml --execution-concurrency 4`. Every candidate uses a fresh container; allocate host capacity for each worker's limits.
 
 ## Coding Style & Naming
@@ -30,6 +32,7 @@ This guide is the fastest path to contributing to WP-Bench. Keep changes minimal
 ## Testing Guidelines
 - Add `test_*.py` under `python/tests` near the feature touched. Favor deterministic fixtures; mock external services (`litellm`, HTTP) at boundaries.
 - For runtime changes, send a JSON payload on stdin to `docker compose -f runtime/compose.yaml exec -T grader wp eval-file /var/www/html/wp-content/plugins/wp-bench-runtime/verify-runtime.php` to sanity-check static/runtime assertions. Ensure the built image boots with SQLite, passes its healthcheck, and restores a clean database between tests.
+- Prompts, artifact parsing, and scoring exist in both Python and `wordpress-plugin/src/`. Change both; `pytest python/tests/test_studio_plugin_parity.py` compares them and needs PHP. After changing the verifier or sandbox, also run the plugin's self-check on all tests.
 - Aim to cover new code paths; call out gaps in the PR if integration setup is non-trivial.
 
 ## Commit & Pull Request Guidelines

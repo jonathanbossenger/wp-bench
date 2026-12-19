@@ -125,6 +125,13 @@ suite score from it.** The canonical `.jsonl` appears only when a run finishes, 
 the timestamp in every filename is when the run *started*, so a run's JSON and JSONL
 share one name.
 
+## Run in WordPress Studio (no Python or Docker)
+
+The WordPress plugin in [`wordpress-plugin/`](wordpress-plugin/README.md) runs
+the `wp-core-v1` suite from wp-admin, using the AI providers connected to the
+site. It is for comparing models yourself: its scores use a separate execution
+profile and are not comparable with official WP-Bench scores.
+
 ## Multi-Model Benchmarking
 
 Compare multiple models in a single run by listing them in your config:
@@ -249,6 +256,7 @@ wp-bench run --check-exploits
 .
 ├── python/          # Benchmark harness (pip installable)
 ├── runtime/         # WordPress grader plugin + SQLite Docker runtime
+├── wordpress-plugin/ # Benchmark plugin for WordPress Studio
 ├── datasets/        # Test suites (local JSON + Hugging Face builder)
 ├── notebooks/       # Results visualization and reporting
 └── output/          # Benchmark results (gitignored)

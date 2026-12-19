@@ -62,3 +62,6 @@ python/uv.lock
 wp-bench.yaml
 wp-bench.*.yaml
 !wp-bench.example.yaml
+
+# Generated plugin data (run `python wordpress-plugin/build.py`)
+/wordpress-plugin/data/
